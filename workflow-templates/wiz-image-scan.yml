@@ -1,0 +1,37 @@
+# Scans the native libraries bundled in this repository's Python wheels for CVEs
+# and sends the findings to Wiz.
+#
+# Before the first run, this repository must be added to IMAGE_SCAN_REPOS in
+# RevenueCat/infrastructure, projects/core-infra/wiz/github_actions.py, so that
+# the scan may pull its image from ECR.
+name: Wiz image scan
+
+on:
+  schedule:
+    # Change the minute so that the scans of all repositories do not start together.
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build the findings payload without uploading it to Wiz
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write # required for AWS OIDC
+  contents: read
+
+jobs:
+  wiz-image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      # Only needed so that Grype reads this repository's .grype.yaml exceptions.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: RevenueCat/rc-github-actions/wiz-image-scan@v1
+        with:
+          wiz-client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          wiz-client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
+          wiz-integration-id: ${{ vars.WIZ_INTEGRATION_ID }}
+          slack-webhook: ${{ secrets.SLACK_WEBHOOK }}
+          dry-run: ${{ inputs.dry_run || false }}
