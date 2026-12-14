@@ -1,17 +1,24 @@
 # Scans the native libraries bundled in this repository's Python wheels for CVEs
 # and sends the findings to Wiz.
 #
-# Before the first run, this repository must be added to IMAGE_SCAN_REPOS in
-# RevenueCat/infrastructure, projects/core-infra/wiz/github_actions.py, so that
-# the scan may pull its image from ECR.
+# Before the first run:
+#   - Add this repository to IMAGE_SCAN_REPOS in RevenueCat/infrastructure,
+#     projects/core-infra/wiz/github_actions.py, so that the scan may pull its
+#     image from ECR.
+#   - Check that the repository can read the WIZ_CLIENT_ID, WIZ_CLIENT_SECRET
+#     and SLACK_WEBHOOK secrets and the WIZ_INTEGRATION_ID variable.
 name: Wiz image scan
 
 on:
   schedule:
-    # Change the minute so that the scans of all repositories do not start together.
-    - cron: '41 5 * * *'
+    - cron: $cron-daily
   workflow_dispatch:
     inputs:
+      image:
+        description: >-
+          Image reference pinned by digest (<registry>/<repository>@sha256:...);
+          defaults to the linux/amd64 image of the latest tag
+        type: string
       dry_run:
         description: Build the findings payload without uploading it to Wiz
         type: boolean
@@ -27,11 +34,18 @@ jobs:
     steps:
       # Only needed so that Grype reads this repository's .grype.yaml exceptions.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
 
       - uses: RevenueCat/rc-github-actions/wiz-image-scan@v1
         with:
+          image: ${{ inputs.image || '' }}
+          dry-run: ${{ inputs.dry_run && 'true' || 'false' }}
+          # ecr-repository: defaults to the GitHub repository name
+          # image-tag: defaults to latest
+          # python: interpreter inside the image, defaults to python
           wiz-client-id: ${{ secrets.WIZ_CLIENT_ID }}
           wiz-client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
           wiz-integration-id: ${{ vars.WIZ_INTEGRATION_ID }}
+          wiz-api-url: ${{ vars.WIZ_API_URL || 'https://api.us53.app.wiz.io/graphql' }}
           slack-webhook: ${{ secrets.SLACK_WEBHOOK }}
-          dry-run: ${{ inputs.dry_run || false }}
