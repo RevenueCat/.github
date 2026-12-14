@@ -1,0 +1,6 @@
+{
+  "name": "Wiz image scan",
+  "description": "Scan the native libraries bundled in Python wheels of this repository's ECR image for CVEs, and send the findings to Wiz.",
+  "iconName": "octicon shield-check",
+  "categories": ["Security", "Python"]
+}
